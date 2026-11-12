@@ -27,6 +27,9 @@ go build -o sb ./cmd/sb
 gofmt -l . && go vet ./... && go test ./...    # run before finishing a change
 ```
 
+CI (`.github/workflows/ci.yml`) runs golangci-lint (`.golangci.yml`, includes gosec) and
+govulncheck first; tests and the release build only run once both pass. It also runs weekly.
+
 Tests run every command against an in-process fake of the StringBird API
 (`internal/cli/fake_api_test.go`) and build and run the binary itself.
 

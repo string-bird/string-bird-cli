@@ -22,8 +22,8 @@ import (
 
 const (
 	testKey     = "sb_test_key"
-	testOrg     = "01a1b100-0000-7000-8000-00000000000a"
-	testProject = "01a1b100-0000-7000-8000-00000000000b"
+	testOrg     = "org_01jeg00000e00800000000000a"
+	testProject = "prj_01jeg00000e00800000000000b"
 )
 
 // fakeAPI is a hand-written stand-in for the StringBird API: the routes the
@@ -81,7 +81,7 @@ type fakeRequest struct {
 func newFakeAPI() *fakeAPI {
 	return &fakeAPI{
 		project: api.Project{
-			ID: testProject, Name: "Web", Slug: "web", BaseLocale: "en", BundleFormat: "icu_flat",
+			ID: testProject, Name: "Web", BaseLocale: "en", BundleFormat: "icu_flat",
 			Locales: []string{"de", "en", "fr"},
 		},
 		exports: map[string]fakeExport{},
@@ -538,5 +538,5 @@ func (p *testProjectDir) requestsTo(method, path string) []fakeRequest {
 
 // relID is the fake's id of release version v.
 func relID(v int) string {
-	return fmt.Sprintf("01a1b100-0000-7000-8000-%012d", v)
+	return fmt.Sprintf("rel_01jeg00000e00800000000%04d", v)
 }

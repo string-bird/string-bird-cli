@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/spf13/cobra"
 )
@@ -45,13 +44,13 @@ func (a *app) projectsList(ctx context.Context, asJSON bool) error {
 		fmt.Fprintln(a.stderr, "This API key can't see any project.")
 		return nil
 	}
-	t := newTable(a.stdout, "", "SLUG", "NAME", "BASE", "LOCALES", "ID")
+	t := newTable(a.stdout, "", "ID", "NAME", "BASE", "LOCALES")
 	for _, p := range projects {
 		current := ""
-		if p.ID == cfg.ProjectID || strings.EqualFold(p.Slug, cfg.ProjectID) {
+		if p.ID == cfg.ProjectID {
 			current = "*"
 		}
-		t.row(current, p.Slug, p.Name, p.BaseLocale, strconv.Itoa(len(p.Locales)), p.ID)
+		t.row(current, p.ID, p.Name, p.BaseLocale, strconv.Itoa(len(p.Locales)))
 	}
 	t.flush()
 	return nil

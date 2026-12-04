@@ -133,7 +133,7 @@ func (a *app) approveCmd() *cobra.Command {
 		Long: `Approve machine translations awaiting approval, so releases include them.
 Pick them by locale, by run (what sb translate wrote), or both; --prefix
 narrows either. Outdated ones are skipped: translate them again first.`,
-		Example: `  sb approve --run 0193...
+		Example: `  sb approve --run job_01jeg...
   sb approve --locale de --prefix checkout.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

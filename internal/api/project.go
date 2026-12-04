@@ -9,8 +9,7 @@ import (
 type Project struct {
 	ID           string   `json:"id"`
 	Name         string   `json:"name"`
-	Slug         string   `json:"slug"`
-	PublicID     string   `json:"public_id"`
+	CDNID        string   `json:"cdn_id"`
 	BaseLocale   string   `json:"base_locale"`
 	BundleFormat string   `json:"bundle_format"`
 	Locales      []string `json:"locales"`

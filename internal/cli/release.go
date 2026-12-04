@@ -163,7 +163,7 @@ func environmentRelease(ctx context.Context, c *api.Client, name string) (api.Re
 func findRelease(ctx context.Context, c *api.Client, ref string) (api.Release, error) {
 	version, err := strconv.Atoi(strings.TrimPrefix(strings.ToLower(ref), "v"))
 	if err != nil {
-		if !uuidPattern.MatchString(ref) {
+		if !isID("rel", ref) {
 			return environmentRelease(ctx, c, ref)
 		}
 		rel, err := c.Release(ctx, ref)

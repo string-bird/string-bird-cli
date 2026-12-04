@@ -55,7 +55,7 @@ arguments starting with / into Windows paths.`,
   sb api /v1/orgs/{org}/projects
   sb api /locales -f locale=it
   sb api "/import?locale=de&dry_run=true" --input locales/de.json
-  sb api -X PUT /environments/production -f release_id=0193...`,
+  sb api -X PUT /environments/production -f release_id=rel_01jeg...`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return a.api(cmd.Context(), args[0], opts)

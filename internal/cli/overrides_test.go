@@ -12,7 +12,7 @@ import (
 	"github.com/string-bird/string-bird-cli/internal/api"
 )
 
-const otherID = "01a1b100-0000-7000-8000-0000000000ff"
+const otherID = "prj_01jeg00000e0080000000000ff"
 
 // TestOverrides covers where org, project and files come from: flags first,
 // then STRINGBIRD_ORG_ID / STRINGBIRD_PROJECT_ID, then stringbird.yaml.
@@ -81,22 +81,17 @@ func TestOverrides(t *testing.T) {
 			wantStderr: "stringbird.yaml: missing project_id; set it there or pass --project (or STRINGBIRD_PROJECT_ID)",
 		},
 		{
-			name:         "project by slug",
-			config:       "org_id: " + testOrg + "\nproject_id: web\nfiles: l/{locale}.json\n",
-			args:         []string{"pull", "-l", "de"},
-			wantRequests: []string{"GET (org)/projects", "GET /export"},
+			name:       "project_id that isn't an ID",
+			config:     "org_id: " + testOrg + "\nproject_id: web\nfiles: l/{locale}.json\n",
+			args:       []string{"pull", "-l", "de"},
+			wantCode:   1,
+			wantStderr: `project "web" isn't a project ID (prj_...); sb projects list shows them`,
 		},
 		{
-			name:         "slug flag, any case",
-			args:         []string{"pull", "-l", "de", "--project", "WEB"},
-			wantRequests: []string{"GET (org)/projects", "GET /export"},
-		},
-		{
-			name:         "unknown slug",
-			args:         []string{"pull", "--project", "shop"},
-			wantCode:     1,
-			wantStderr:   `project "shop" not found; this API key can see: web, mobile`,
-			wantRequests: []string{"GET (org)/projects"},
+			name:       "--project with another type's ID",
+			args:       []string{"pull", "--project", testOrg},
+			wantCode:   1,
+			wantStderr: `isn't a project ID`,
 		},
 		{
 			name:       "--files without a placeholder",
@@ -109,7 +104,7 @@ func TestOverrides(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			fake := newFakeAPI()
 			fake.exports = map[string]fakeExport{"de": {body: "de"}}
-			fake.projects = []api.Project{fake.project, {ID: otherID, Slug: "mobile", Name: "Mobile"}}
+			fake.projects = []api.Project{fake.project, {ID: otherID, Name: "Mobile"}}
 			p := newTestProject(t, fake, "")
 			switch tt.config {
 			case "":

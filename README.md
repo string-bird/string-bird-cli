@@ -36,23 +36,19 @@ sb release promote production --from staging   # ship exactly what staging serve
    curl -fsSL https://raw.githubusercontent.com/string-bird/string-bird-cli/main/install.sh | sh
    ```
 
-2. **Set an API key**, created in the dashboard under organization settings → API keys:
+2. **Set an API key**, created in the dashboard in your project, under API keys:
 
    ```bash
    export STRINGBIRD_API_KEY=sb_...
    ```
 
-3. **Create `stringbird.yaml`** in your project root. `sb init` lists the projects your key
-   can see and finds your locale files:
+3. **Create `stringbird.yaml`** in your project root. `sb init` picks up the project your key
+   belongs to and finds your locale files:
 
    ```console
-   $ sb init --org 0193a1b2-0000-7000-8000-000000000001
-   Projects:
-     1) Mobile (mobile)
-     2) Web (web)
-   Project number [1]: 2
+   $ sb init --org org_01jeg00000e008000000000001
    Translation files, {locale} where the locale goes [src/locales/{locale}.json]:
-   Wrote stringbird.yaml for project Web (web): json files at src/locales/{locale}.json
+   Wrote stringbird.yaml for project Web: json files at src/locales/{locale}.json
    ```
 
 4. **Sync your strings:**
@@ -106,8 +102,8 @@ it keeps every developer and CI job on the same project and paths. A full exampl
 [stringbird.example.yaml](stringbird.example.yaml).
 
 ```yaml
-org_id: 0193a1b2-0000-7000-8000-000000000001
-project_id: 0193a1b2-0000-7000-8000-000000000002 # Web (web)
+org_id: org_01jeg00000e008000000000001
+project_id: prj_01jeg00000e008000000000081 # Web
 files: src/locales/{locale}.json
 format: json
 structure: flat
@@ -116,7 +112,7 @@ structure: flat
 | Field | Required | Description |
 |---|---|---|
 | `org_id` | yes | Organization id, from the dashboard. |
-| `project_id` | yes | Project id or slug (`web`). An id saves a lookup on every run. |
+| `project_id` | yes | Project ID (`prj_…`), from the dashboard or `sb projects list`. |
 | `files` | for `push`, `pull` | Path to the translation files, relative to the config file. `{locale}` is replaced by the locale code (`en`, `de-AT`) and may appear more than once, e.g. `i18n/{locale}/messages.json`. |
 | `format` | no | `json` (default): values are ICU MessageFormat, as used by FormatJS and i18next-icu. `i18next`: classic i18next v4 JSON (`{{name}}`, `key_one` / `key_other`); the server converts it to and from ICU. |
 | `structure` | no | Key layout of pulled files: `flat` (`"auth.login.title"`) or `nested`. Defaults to `flat` for `json` and `nested` for `i18next`. |
@@ -143,7 +139,7 @@ Precedence is flag, then environment variable, then `stringbird.yaml`. A `--file
 relative to the working directory; the one in the file is relative to the file.
 
 ```bash
-sb pull --org 0193a1b2-... --project web --files "public/locales/{locale}.json"
+sb pull --org org_01jeg... --project prj_01jeg... --files "public/locales/{locale}.json"
 ```
 
 ## Authentication
@@ -152,19 +148,26 @@ sb pull --org 0193a1b2-... --project web --files "public/locales/{locale}.json"
 the `--api-key` flag. Prefer the variable: flags end up in shell history and process lists.
 The key never belongs in `stringbird.yaml`, and `sb` refuses a config that contains one.
 
-The key's role decides what `sb` may do:
+A key's access decides what `sb` may do. Each area is set to No access, Read or Write
+(write includes read); every key sees project names and languages:
 
-| Action | Minimum role |
+| Action | Access it needs |
 |---|---|
-| `sb pull`, `sb status`, and every `list` command | viewer |
-| `sb push` to existing keys, `sb translate`, `sb approve` | translator |
-| `sb push` adding keys, `--delete-missing` | developer |
-| `sb release create`, `sb release promote`, `sb env create`, `sb locales add` | developer |
+| `sb projects list`, `sb locales list` | none |
+| `sb keys list` | Strings: read |
+| `sb pull`, `sb status` | Translations: read |
+| `sb push` to existing keys, `sb translate`, `sb approve` | Translations: write |
+| `sb push` adding keys, `--delete-missing` | Strings: write and Translations: write |
+| `sb release list`, `sb release diff` | Releases: read |
+| `sb release create` | Releases: write, plus Environments: write with `--env` |
+| `sb release promote`, `sb env create` | Environments: write (and Releases: read to pick one) |
+| `sb locales add` | Project settings: write |
 | `sb api` | whatever the route needs |
 
-Keys can also be limited to certain projects, and to certain environments for releasing
-and promoting. Use the narrowest key that does the job, e.g. a viewer key for builds that
-only pull.
+Each key belongs to one project and works only there; a repository with several projects
+needs a key for each. Keys can also be limited to certain environments for releasing and
+promoting. Use the narrowest key that does the job, e.g. Translations: read for builds
+that only pull. Keys never create or delete projects; do that in the dashboard.
 
 API keys work inside their own organization only: they can't list your other
 organizations, or manage members, settings or billing. Use the dashboard for those.
@@ -199,7 +202,7 @@ Global flags:
 | `-c, --config <path>` | Config file. Default `stringbird.yaml`. |
 | `--api-key <key>` | API key. Default `$STRINGBIRD_API_KEY`. |
 | `--org <id>` | Organization id. Overrides `org_id`; see [Overrides](#overrides). |
-| `--project <id or slug>` | Project. Overrides `project_id`. |
+| `--project <id>` | Project ID (`prj_…`). Overrides `project_id`. |
 | `--files <path>` | Translation files path with `{locale}`. Overrides `files`. |
 | `-h, --help` | Help for any command. |
 | `-v, --version` | Print the version. |
@@ -212,8 +215,7 @@ Creates `stringbird.yaml`. Values come from `--org`, `--project` and `--files` (
 environment variables); anything missing is asked for when running in a terminal:
 
 - With an API key set, the projects the key can see are listed to pick from (a single
-  project is picked automatically), and a slug given with `--project` is checked and saved
-  as the project's id.
+  project is picked automatically), and a project ID given with `--project` is checked.
 - The files path is suggested from locale files found in the folder, such as
   `src/locales/en.json` or `public/locales/en/translation.json`.
 - The format (`json` or `i18next`) is detected from the base-locale file's content.
@@ -226,7 +228,7 @@ environment variables); anything missing is asked for when running in a terminal
 Outside a terminal `sb init` never prompts: pass every value as a flag.
 
 ```bash
-sb init --org 0193a1b2-... --project web --files "src/locales/{locale}.json"
+sb init --org org_01jeg... --project prj_01jeg... --files "src/locales/{locale}.json"
 ```
 
 #### `sb push`
@@ -468,7 +470,7 @@ Block a production promotion until every locale is fully translated and approved
 ```
 
 To preview a pull request's effect on your strings, run `sb push --dry-run` in a
-`pull_request` workflow. It needs a key that may push (translator or developer), but saves
+`pull_request` workflow. It needs a key that may push (Translations: write, plus Strings: write for new keys), but saves
 nothing.
 
 ### Other CI systems
@@ -493,10 +495,11 @@ sb: get project: invalid_api_key: the API key is invalid, revoked or expired (HT
 | Message or code | Meaning |
 |---|---|
 | `no stringbird.yaml here` | Run `sb init`, `cd` to the project root, or pass `--org`, `--project` and `--files`. |
-| `project "…" not found` | No project with that slug for this key; the message lists the ones it can see. |
+| `project … not found` | No project with that ID for this key; the message lists the ones it can see. |
+| `project "…" isn't a project ID` | `project_id` or `--project` holds a name, slug or old UUID; use the `prj_…` ID. |
 | `invalid_api_key` | The key is wrong, revoked or expired. Check `STRINGBIRD_API_KEY`. |
-| `org_not_found`, `project_not_found` | Wrong id in `stringbird.yaml`, or the key has no access to that project. |
-| `forbidden` | The key's role is too low for this action. See [Authentication](#authentication). |
+| `org_not_found`, `project_not_found` | Wrong id in `stringbird.yaml`, or the key belongs to another project. |
+| `forbidden` | The key's access doesn't cover this action. See [Authentication](#authentication). |
 | `environment_not_allowed` | The key is limited to other environments. |
 | `api_key_not_allowed` | The route needs a signed-in person, not an API key (members, settings, billing). |
 | `locale_not_found` | The locale isn't in the project. Add it with `sb locales add`. |

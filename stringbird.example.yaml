@@ -1,9 +1,9 @@
 # Copy to stringbird.yaml at your project root and commit it.
 # The API key never goes here: set STRINGBIRD_API_KEY.
 
-# Organization id and project id (or slug), from the dashboard. sb init writes this file.
-org_id: 0193a1b2-0000-7000-8000-000000000001
-project_id: 0193a1b2-0000-7000-8000-000000000002
+# Organization ID and project ID, from the dashboard. sb init writes this file.
+org_id: org_01jeg00000e008000000000001
+project_id: prj_01jeg00000e008000000000081
 
 # One file per locale, relative to this file. {locale} is the BCP 47 code: en, de-AT.
 files: src/locales/{locale}.json

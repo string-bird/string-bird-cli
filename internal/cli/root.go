@@ -95,7 +95,7 @@ Project settings live in stringbird.yaml (sb init creates it); --org,
 	flags.StringVarP(&a.configPath, "config", "c", config.DefaultPath, "project config file")
 	flags.StringVar(&a.apiKey, "api-key", "", "API key (default $"+envAPIKey+")")
 	flags.StringVar(&a.org, "org", "", "organization id (default $"+envOrgID+", then org_id in the config)")
-	flags.StringVar(&a.project, "project", "", "project id or slug (default $"+envProjectID+", then project_id in the config)")
+	flags.StringVar(&a.project, "project", "", "project ID, prj_... (default $"+envProjectID+", then project_id in the config)")
 	flags.StringVar(&a.files, "files", "", "translation files path with {locale}, relative to the working directory")
 
 	root.AddCommand(a.initCmd(), a.pushCmd(), a.pullCmd(), a.releaseCmd(), a.statusCmd(), a.translateCmd(),
@@ -118,7 +118,7 @@ func (p project) path(locale string) string {
 }
 
 // loadProject reads stringbird.yaml, applies the flag and environment
-// overrides, and returns a client for the project, its slug resolved to an id.
+// overrides, and returns a client for the project.
 // need says whether the command needs the files path too.
 func (a *app) loadProject(ctx context.Context, need config.Need) (project, error) {
 	need.Project = true
@@ -130,12 +130,10 @@ func (a *app) loadProject(ctx context.Context, need config.Need) (project, error
 	if err != nil {
 		return project{}, err
 	}
-	id, err := resolveProject(ctx, client, cfg.ProjectID)
-	if err != nil {
-		return project{}, err
+	if !isID("prj", cfg.ProjectID) {
+		return project{}, notProjectID(cfg.ProjectID)
 	}
-	cfg.ProjectID = id
-	return project{cfg: cfg, client: client.ForProject(id), dir: dir}, nil
+	return project{cfg: cfg, client: client.ForProject(cfg.ProjectID), dir: dir}, nil
 }
 
 // loadOrg is loadProject for commands that work on the organization: only
@@ -212,39 +210,43 @@ func (a *app) newClient(orgID string) (*api.Client, error) {
 	return client, nil
 }
 
-// uuidPattern matches the ids the API uses (UUIDs).
-var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+// idPattern matches the IDs the API uses: a type prefix and 26 base32
+// characters, as in prj_01jeg00000e008000000000081.
+var idPattern = regexp.MustCompile(`^[a-z]+_[0-7][0-9a-hjkmnp-tv-z]{25}$`)
 
-// resolveProject turns a project slug into its id. An id is returned as is,
-// without a request.
-func resolveProject(ctx context.Context, c *api.Client, ref string) (string, error) {
-	if uuidPattern.MatchString(ref) {
-		return ref, nil
-	}
-	p, err := findProject(ctx, c, ref)
-	if err != nil {
-		return "", err
-	}
-	return p.ID, nil
+// isID says whether s is an ID of the type prefix names.
+func isID(prefix, s string) bool {
+	return strings.HasPrefix(s, prefix+"_") && idPattern.MatchString(s)
 }
 
-// findProject looks a project up by id or slug among those the key can see.
-func findProject(ctx context.Context, c *api.Client, ref string) (api.Project, error) {
+func notProjectID(ref string) error {
+	return fmt.Errorf("project %q isn't a project ID (prj_...); sb projects list shows them", ref)
+}
+
+// findProject looks a project up by ID among those the key can see.
+func findProject(ctx context.Context, c *api.Client, id string) (api.Project, error) {
 	projects, err := c.Projects(ctx)
 	if err != nil {
 		return api.Project{}, fmt.Errorf("list projects: %w", err)
 	}
-	var slugs []string
 	for _, p := range projects {
-		if p.ID == ref || strings.EqualFold(p.Slug, ref) {
+		if p.ID == id {
 			return p, nil
 		}
-		slugs = append(slugs, p.Slug)
 	}
-	if len(slugs) == 0 {
-		return api.Project{}, fmt.Errorf("project %q not found: this API key can't see any project", ref)
+	if len(projects) == 0 {
+		return api.Project{}, fmt.Errorf("project %s not found: this API key can't see any project", id)
 	}
-	return api.Project{}, fmt.Errorf("project %q not found; this API key can see: %s", ref, strings.Join(slugs, ", "))
+	return api.Project{}, fmt.Errorf("project %s not found; this API key can see: %s", id, projectList(projects))
+}
+
+// projectList names projects for an error message: Web (prj_...), Mobile (prj_...).
+func projectList(projects []api.Project) string {
+	names := make([]string, len(projects))
+	for i, p := range projects {
+		names[i] = fmt.Sprintf("%s (%s)", p.Name, p.ID)
+	}
+	return strings.Join(names, ", ")
 }
 
 // baseURL is the API to call: production unless STRINGBIRD_API_URL points

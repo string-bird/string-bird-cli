@@ -47,7 +47,7 @@ func TestAPICommand(t *testing.T) {
 			noConfig:    true,
 			wantRequest: "GET (org)/projects",
 			wantQuery:   map[string]string{},
-			wantStdout:  []string{`"slug": "web"`},
+			wantStdout:  []string{`"name": "Web"`},
 		},
 		{
 			name:        "fields as a JSON body, typed",

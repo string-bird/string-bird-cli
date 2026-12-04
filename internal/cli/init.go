@@ -40,9 +40,9 @@ STRINGBIRD_PROJECT_ID). Whatever is missing is asked for in a terminal: with an
 API key set, the projects the key can see are listed to pick from, and the
 files path is suggested from the locale files found in this folder.
 
---project takes the project's id or slug; the config gets its id.`,
+IDs are shown in the dashboard and by sb projects list.`,
 		Example: `  sb init
-  sb init --org 0193a1b2-... --project web --files "src/locales/{locale}.json"`,
+  sb init --org org_01jeg... --project prj_01jeg... --files "src/locales/{locale}.json"`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return a.init(cmd.Context(), opts)
@@ -122,8 +122,8 @@ func (a *app) initProject(ctx context.Context, p prompter, orgID string) (proj a
 				return api.Project{}, "", err
 			}
 		}
-		if !uuidPattern.MatchString(ref) {
-			return api.Project{}, "", fmt.Errorf("project %q isn't an id; a slug needs an API key to look up", ref)
+		if !isID("prj", ref) {
+			return api.Project{}, "", notProjectID(ref)
 		}
 		return api.Project{ID: ref}, "", nil
 	}
@@ -133,6 +133,9 @@ func (a *app) initProject(ctx context.Context, p prompter, orgID string) (proj a
 		return api.Project{}, "", err
 	}
 	if ref != "" {
+		if !isID("prj", ref) {
+			return api.Project{}, "", notProjectID(ref)
+		}
 		proj, err = findProject(ctx, client, ref)
 	} else {
 		proj, err = pickProject(ctx, client, p)
@@ -140,7 +143,7 @@ func (a *app) initProject(ctx context.Context, p prompter, orgID string) (proj a
 	if err != nil {
 		return api.Project{}, "", err
 	}
-	return proj, fmt.Sprintf("%s (%s)", proj.Name, proj.Slug), nil
+	return proj, proj.Name, nil
 }
 
 func pickProject(ctx context.Context, c *api.Client, p prompter) (api.Project, error) {
@@ -154,15 +157,11 @@ func pickProject(ctx context.Context, c *api.Client, p prompter) (api.Project, e
 	case len(projects) == 1:
 		return projects[0], nil
 	case !p.interactive:
-		var slugs []string
-		for _, proj := range projects {
-			slugs = append(slugs, proj.Slug)
-		}
-		return api.Project{}, fmt.Errorf("pass --project; this API key can see: %s", strings.Join(slugs, ", "))
+		return api.Project{}, fmt.Errorf("pass --project; this API key can see: %s", projectList(projects))
 	}
 	fmt.Fprintln(p.out, "Projects:")
 	for i, proj := range projects {
-		fmt.Fprintf(p.out, "  %d) %s (%s)\n", i+1, proj.Name, proj.Slug)
+		fmt.Fprintf(p.out, "  %d) %s (%s)\n", i+1, proj.Name, proj.ID)
 	}
 	for {
 		answer, err := p.ask("Project number", "1", "--project")

@@ -13,7 +13,7 @@ import (
 )
 
 func TestInit(t *testing.T) {
-	mobile := api.Project{ID: otherID, Name: "Mobile", Slug: "mobile", BaseLocale: "en-US"}
+	mobile := api.Project{ID: otherID, Name: "Mobile", BaseLocale: "en-US"}
 	tests := []struct {
 		name string
 		// files are written to the project folder first.
@@ -31,10 +31,10 @@ func TestInit(t *testing.T) {
 		wantStderr  string
 	}{
 		{
-			name:       "all flags, slug resolved to the id",
-			args:       []string{"init", "--org", testOrg, "--project", "web", "--files", "src/locales/{locale}.json"},
+			name:       "all flags, project checked",
+			args:       []string{"init", "--org", testOrg, "--project", testProject, "--files", "src/locales/{locale}.json"},
 			want:       config.Config{OrgID: testOrg, ProjectID: testProject, Files: "src/locales/{locale}.json", Format: "json"},
-			wantNote:   "# Web (web)",
+			wantNote:   "# Web",
 			wantStdout: "Wrote ",
 		},
 		{
@@ -50,7 +50,7 @@ func TestInit(t *testing.T) {
 			projects: []api.Project{mobile},
 			args:     []string{"init", "--org", testOrg},
 			want:     config.Config{OrgID: testOrg, ProjectID: otherID, Files: "lang/{locale}.json", Format: "json"},
-			wantNote: "# Mobile (mobile)",
+			wantNote: "# Mobile",
 		},
 		{
 			name:        "interactive: pick a project, accept the detected files",
@@ -72,7 +72,7 @@ func TestInit(t *testing.T) {
 			name:       "several projects without a terminal",
 			args:       []string{"init", "--org", testOrg},
 			wantCode:   1,
-			wantStderr: "pass --project; this API key can see: web, mobile",
+			wantStderr: "pass --project; this API key can see: Web (" + testProject + "), Mobile (" + otherID + ")",
 		},
 		{
 			name:       "no org without a terminal",
@@ -82,15 +82,15 @@ func TestInit(t *testing.T) {
 		},
 		{
 			name:       "no files found without a terminal",
-			args:       []string{"init", "--org", testOrg, "--project", "web"},
+			args:       []string{"init", "--org", testOrg, "--project", testProject},
 			wantCode:   1,
 			wantStderr: "pass --files",
 		},
 		{
 			name:       "unknown project",
-			args:       []string{"init", "--org", testOrg, "--project", "shop", "--files", "{locale}.json"},
+			args:       []string{"init", "--org", testOrg, "--project", "prj_01jeg00000e0080000000000zz", "--files", "{locale}.json"},
 			wantCode:   1,
-			wantStderr: `project "shop" not found; this API key can see: web, mobile`,
+			wantStderr: "project prj_01jeg00000e0080000000000zz not found; this API key can see: Web (" + testProject + "), Mobile (" + otherID + ")",
 		},
 		{
 			name:       "no key: project id taken as given",
@@ -101,15 +101,15 @@ func TestInit(t *testing.T) {
 			wantStderr: "No API key set, so the project isn't checked",
 		},
 		{
-			name:       "no key: a slug can't be looked up",
+			name:       "no key: a name isn't an ID",
 			noKey:      true,
 			args:       []string{"init", "--org", testOrg, "--project", "web", "--files", "{locale}.json"},
 			wantCode:   1,
-			wantStderr: `project "web" isn't an id; a slug needs an API key to look up`,
+			wantStderr: `project "web" isn't a project ID (prj_...); sb projects list shows them`,
 		},
 		{
 			name:       "files without a placeholder",
-			args:       []string{"init", "--org", testOrg, "--project", "web", "--files", "en.json"},
+			args:       []string{"init", "--org", testOrg, "--project", testProject, "--files", "en.json"},
 			wantCode:   1,
 			wantStderr: `files "en.json" needs a {locale} placeholder`,
 		},
@@ -161,7 +161,7 @@ func TestInit(t *testing.T) {
 func TestInitKeepsAnExistingConfig(t *testing.T) {
 	p := newTestProject(t, newFakeAPI(), "")
 	before := p.read("stringbird.yaml")
-	args := []string{"init", "--org", testOrg, "--project", "web", "--files", "new/{locale}.json"}
+	args := []string{"init", "--org", testOrg, "--project", testProject, "--files", "new/{locale}.json"}
 
 	res := p.run(args...)
 
@@ -182,7 +182,7 @@ func TestInitThenPull(t *testing.T) {
 	require.NoError(t, os.Remove(filepath.Join(p.dir, "stringbird.yaml")))
 	p.write("i18n/en.json", "{}")
 
-	res := p.runHere("init", "--org", testOrg, "--project", "web")
+	res := p.runHere("init", "--org", testOrg, "--project", testProject)
 	require.Equal(t, 0, res.code, res.stderr)
 
 	res = p.runHere("pull", "-l", "de")

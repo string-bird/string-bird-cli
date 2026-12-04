@@ -24,7 +24,7 @@ const LocalePlaceholder = "{locale}"
 // STRINGBIRD_API_KEY or --api-key, so the file can be committed.
 type Config struct {
 	OrgID string `yaml:"org_id"`
-	// ProjectID is the project's id or its slug.
+	// ProjectID is the project's ID (prj_...).
 	ProjectID string `yaml:"project_id"`
 	// Files is the path of the translation files relative to the config file,
 	// with {locale} where the locale code goes: locales/{locale}.json.

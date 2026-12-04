@@ -61,16 +61,16 @@ func testKeys() []api.Key {
 func TestProjectsList(t *testing.T) {
 	fake := newFakeAPI()
 	fake.projects = []api.Project{
-		{ID: otherID, Name: "Mobile", Slug: "mobile", BaseLocale: "en"},
-		{ID: testProject, Name: "Web", Slug: "web", BaseLocale: "en", Locales: []string{"de", "en"}},
+		{ID: otherID, Name: "Mobile", BaseLocale: "en"},
+		{ID: testProject, Name: "Web", BaseLocale: "en", Locales: []string{"de", "en"}},
 	}
 	p := newTestProject(t, fake, "")
 
 	res := p.run("projects", "list")
 
 	require.Equal(t, 0, res.code, res.stderr)
-	assert.Regexp(t, `(?m)^\s+mobile\s+Mobile\s+en\s+0\s+`+otherID, res.stdout)
-	assert.Regexp(t, `(?m)^\*\s+web\s+Web\s+en\s+2\s+`+testProject, res.stdout)
+	assert.Regexp(t, `(?m)^\s+`+otherID+`\s+Mobile\s+en\s+0\s*$`, res.stdout)
+	assert.Regexp(t, `(?m)^\*\s+`+testProject+`\s+Web\s+en\s+2\s*$`, res.stdout)
 
 	res = p.run("projects", "list", "--json")
 	require.Equal(t, 0, res.code, res.stderr)
@@ -91,7 +91,7 @@ func TestProjectsListNeedsOnlyTheOrg(t *testing.T) {
 	res := p.runHere("projects", "list", "--org", testOrg)
 
 	require.Equal(t, 0, res.code, res.stderr)
-	assert.Contains(t, res.stdout, "web")
+	assert.Contains(t, res.stdout, testProject)
 }
 
 func TestLocales(t *testing.T) {

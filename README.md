@@ -5,14 +5,14 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `sb` connects your codebase to [StringBird](https://stringbird.io), the translation
-management platform. Sync translation files, machine-translate and approve, check how
-complete each locale is, and publish releases to the CDN your apps load them from, from
+management service. Push and pull translation files, translate with AI and approve,
+check how complete each language is, and publish releases to the CDN your apps load them from, from
 your terminal or CI.
 
 ```bash
-sb push                                        # upload new and changed source strings
-sb translate --wait                            # machine-translate what's missing
-sb status --min 100                            # fail unless every locale is ready
+sb push                                        # push new and changed base text
+sb translate --wait                            # translate what's missing with AI
+sb status --min 100                            # fail unless every language is ready
 sb release create --env staging --wait         # publish approved translations to staging
 sb release promote production --from staging   # ship exactly what staging serves
 ```
@@ -26,6 +26,7 @@ sb release promote production --from staging   # ship exactly what staging serve
 - [Commands](#commands)
 - [Continuous integration](#continuous-integration)
 - [Troubleshooting](#troubleshooting)
+- [Docs](#docs)
 - [Development](#development)
 
 ## Quick start
@@ -55,7 +56,7 @@ sb release promote production --from staging   # ship exactly what staging serve
 
    ```bash
    sb push --dry-run   # preview
-   sb push             # upload src/locales/en.json (your base locale)
+   sb push             # push src/locales/en.json (your base language)
    sb pull             # write src/locales/de.json, fr.json, ...
    ```
 
@@ -178,12 +179,12 @@ organizations, or manage members, settings or billing. Use the dashboard for tho
 |---|---|
 | **Sync** | |
 | [`sb init`](#sb-init) | Create `stringbird.yaml` |
-| [`sb push`](#sb-push) | Upload the source file, and optionally translations |
-| [`sb pull`](#sb-pull) | Download translated files |
+| [`sb push`](#sb-push) | Push the base language's file, and optionally translations |
+| [`sb pull`](#sb-pull) | Pull translations into the files |
 | **Translate** | |
-| [`sb status`](#sb-status) | How complete each locale is; gate CI on it |
-| [`sb translate`](#sb-translate) | Machine-translate what's missing |
-| [`sb approve`](#sb-approve) | Approve machine translations |
+| [`sb status`](#sb-status) | How complete each language is; gate CI on it |
+| [`sb translate`](#sb-translate) | Translate what's missing with AI |
+| [`sb approve`](#sb-approve) | Approve translations awaiting approval |
 | **Release** | |
 | [`sb release create`](#sb-release-create) | Publish approved translations as a release |
 | [`sb release promote`](#sb-release-promote) | Point an environment at a release, or roll back |
@@ -218,7 +219,7 @@ environment variables); anything missing is asked for when running in a terminal
   project is picked automatically), and a project ID given with `--project` is checked.
 - The files path is suggested from locale files found in the folder, such as
   `src/locales/en.json` or `public/locales/en/translation.json`.
-- The format (`json` or `i18next`) is detected from the base-locale file's content.
+- The format (`json` or `i18next`) is detected from the base language's file.
 
 | Flag | Description |
 |---|---|
@@ -233,9 +234,9 @@ sb init --org org_01jeg... --project prj_01jeg... --files "src/locales/{locale}.
 
 #### `sb push`
 
-Uploads translation files to StringBird. By default only the base-locale (source) file
-is pushed: new keys are added and changed source texts are saved, which marks their
-translations as outdated.
+Imports translation files into StringBird. By default only the base language's file is
+pushed: new keys are added and changed base text is saved, which marks their translations
+as outdated. Each locale pushed is one revision in the project's activity.
 
 | Flag | Description |
 |---|---|
@@ -243,7 +244,7 @@ translations as outdated.
 | `--translations` | Also push the other locales' files that exist. Translations that differ are overwritten. |
 | `--skip-existing` | Never overwrite an existing translation; only fill in missing ones. |
 | `-l, --locale <code>` | Push only these locales. Repeatable. |
-| `--delete-missing` | Delete keys the base-locale file no longer contains. |
+| `--delete-missing` | Delete keys the base language's file no longer contains. |
 
 Each file is imported all or nothing. If any entry is invalid (broken ICU syntax, a key
 that is also another key's prefix, a non-string value), nothing from that file is saved
@@ -260,19 +261,19 @@ dry run en (src/locales/en.json): 1 key added, 1 updated, 1 key deleted, 40 unch
 > [!TIP]
 > Translators usually work in the dashboard, and pushing translation files overwrites
 > their changes. Treat the dashboard as the source of truth for translations: push the
-> source file, pull the rest. To seed translations once, use
+> base language's file, pull the rest. To seed translations once, use
 > `sb push --translations --skip-existing`.
 
 #### `sb pull`
 
-Downloads every project locale and writes it to the `files` path, replacing the existing
+Exports every project language and writes it to the `files` path, replacing the existing
 file.
 
 | Flag | Description |
 |---|---|
 | `-l, --locale <code>` | Pull only these locales. Repeatable. |
-| `--fallback` | Fill missing translations from the fallback chain (`de-AT` → `de` → base locale). |
-| `--include-unapproved` | Include machine translations that are still awaiting approval. |
+| `--fallback` | Fill missing translations from the fallback chain (`de-AT` → `de` → base language). |
+| `--include-unapproved` | Include translations that are still awaiting approval. |
 
 Keys that the chosen format cannot express (for example ICU `select` in i18next format)
 are left out with a warning.
@@ -281,14 +282,16 @@ are left out with a warning.
 
 #### `sb status`
 
-Counts, per locale, the keys that still need work, and the share that is ready:
-translated, approved and up to date, which is what a release ships.
+Counts, per language, the keys that still need work, and the share that is ready:
+translated, approved and up to date, which is what a release ships. `UNAPPROVED` counts
+translations awaiting approval.
 
 ```console
 $ sb status
 LOCALE  READY  MISSING  OUTDATED  UNAPPROVED
 de      96.5%  3        2         4
 fr      100%   0        0         0
+257 keys, base language en
 ```
 
 | Flag | Description |
@@ -298,25 +301,26 @@ fr      100%   0        0         0
 
 #### `sb translate`
 
-Starts a machine translation run. Results are saved awaiting approval and never replace a
-person's translation. Nothing to translate is not an error.
+Starts a translate run: AI translates the strings in the background. Results are saved
+awaiting approval and never replace a person's translation. Nothing to translate is not
+an error.
 
 | Flag | Description |
 |---|---|
 | `-l, --locale <code>` | Only these locales. Default every locale but the base. |
-| `--scope <scope>` | `missing` (default), `outdated` (base text changed since) or `needed` (both). |
+| `--scope <scope>` | `missing` (default), `outdated` (what AI wrote against older base text) or `needed` (both). |
 | `--wait` | Follow the run; exit with 1 if it fails or a string can't be translated. |
 | `--timeout <duration>` | How long `--wait` waits. Default `30m`. |
 
 #### `sb approve`
 
-Approves machine translations so releases include them. Outdated translations are skipped:
-translate them again first.
+Approves translations awaiting approval, so releases include them. Outdated ones are
+skipped: translate them again first.
 
 | Flag | Description |
 |---|---|
 | `--run <id>` | What one `sb translate` run wrote; `sb translate --wait` prints the id. |
-| `-l, --locale <code>` | A locale's machine translations. |
+| `-l, --locale <code>` | A language's translations awaiting approval. |
 | `--prefix <prefix>` | Only keys starting with this. Combines with either of the above. |
 
 ```bash
@@ -388,7 +392,7 @@ adds one (lowercase letters, digits and dashes), for example `staging` or `pr-42
 | `sb projects list` | Projects your key can see; `*` marks the configured one. Needs only `--org`. |
 | `sb locales list` | The project's locales. |
 | `sb locales add <code>...` | Add locales; codes are stored canonical (`pt-br` → `pt-BR`). |
-| `sb keys list` | Keys with their base-locale text. |
+| `sb keys list` | Keys with their base text. |
 
 `sb keys list` filters with `--prefix auth.`, shows another locale with `-l de`, and lists
 what needs work in one locale with `--missing de`, `--outdated de` or `--unapproved de`.
@@ -440,7 +444,7 @@ runners.
 |---|---|
 | `version` | The release that was installed. |
 
-Push source strings on every change to `main` and publish to staging:
+Push the base language's file on every change to `main` and publish to staging:
 
 ```yaml
 name: translations
@@ -462,7 +466,7 @@ jobs:
       - run: sb release create --env staging --wait --note "${{ github.sha }}"
 ```
 
-Block a production promotion until every locale is fully translated and approved:
+Block a production promotion until every language is fully translated and approved:
 
 ```yaml
       - run: sb status --min 100
@@ -506,21 +510,38 @@ sb: get project: invalid_api_key: the API key is invalid, revoked or expired (HT
 | `invalid_import` | The file has invalid entries; each one is listed above the error. |
 | `plan_limit_reached` | The change would exceed your plan (e.g. number of keys). Nothing was saved. |
 | `nothing_to_release` | The project has no approved translations yet. |
-| `mt_disabled`, `mt_budget_exhausted` | Machine translation is off for the organization, or this month's words are used up. |
+| `translate_disabled`, `translate_budget_exhausted` | Translate is off for the organization, or this month's words are used up. |
+| `ai_unavailable` | No AI provider is set up and the organization has no AI keys of its own. |
 | `rate_limited` | Too many requests. `sb` retries automatically; this appears only if retries run out. |
+
+## Docs
+
+How each part of `sb` works and is built:
+
+| Feature | Doc |
+|---|---|
+| `sb init`, `sb push`, `sb pull` | [docs/features/sync.md](docs/features/sync.md) |
+| `sb translate`, `sb approve`, `sb status`, `sb keys` | [docs/features/translate-and-approve.md](docs/features/translate-and-approve.md) |
+| `sb release`, `sb env` | [docs/features/releases-and-environments.md](docs/features/releases-and-environments.md) |
+| `stringbird.yaml`, overrides, API keys, `sb api`, errors and retries | [docs/features/configuration-and-authentication.md](docs/features/configuration-and-authentication.md) |
+| The GitHub Action, install scripts, releasing `sb` | [docs/features/github-action.md](docs/features/github-action.md) |
+
+The API's routes, fields and error codes: [string-bird-api/docs/api.md](https://github.com/string-bird/string-bird-api/blob/main/docs/api.md).
+Product words: [string-bird-api/GLOSSARY.md](https://github.com/string-bird/string-bird-api/blob/main/GLOSSARY.md).
 
 ## Development
 
 Requires Go 1.27 or newer.
 
 ```bash
-go test ./...
 go build -o sb ./cmd/sb
+gofmt -l . && go vet ./... && go test ./...
 ```
 
-Tests run every command against an in-process fake of the StringBird API, and build and
-run the binary itself. Releases are cut by pushing a `vX.Y.Z` tag; see
-[.goreleaser.yaml](.goreleaser.yaml) and the [release workflow](.github/workflows/release.yml).
+CI also runs [golangci-lint](.golangci.yml) (with gosec) and govulncheck. Tests run every
+command against an in-process fake of the StringBird API, and build and run the binary
+itself. Releases are cut by pushing a `vX.Y.Z` tag; see [.goreleaser.yaml](.goreleaser.yaml)
+and the [release workflow](.github/workflows/release.yml).
 
 ## License
 

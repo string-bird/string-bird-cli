@@ -1,5 +1,5 @@
 // Package api is a thin client for the StringBird REST API, covering what
-// the CLI needs: projects, import, export, releases and environments.
+// the CLI needs: projects, keys, import, export, translate runs, releases and environments.
 package api
 
 import (

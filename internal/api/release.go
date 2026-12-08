@@ -17,16 +17,16 @@ const (
 
 // Release is an immutable snapshot of approved translations.
 type Release struct {
-	ID           string     `json:"id"`
-	Version      int        `json:"version"`
-	Status       string     `json:"status"`
-	BundleFormat string     `json:"bundle_format"`
-	Note         string     `json:"note"`
-	KeyCount     int        `json:"key_count"`
-	Locales      []string   `json:"locales"`
-	Error        string     `json:"error"`
-	CreatedAt    time.Time  `json:"created_at"`
-	PublishedAt  *time.Time `json:"published_at"`
+	ID          string     `json:"id"`
+	Version     int        `json:"version"`
+	Status      string     `json:"status"`
+	FileFormat  string     `json:"file_format"`
+	Note        string     `json:"note"`
+	KeyCount    int        `json:"key_count"`
+	Locales     []string   `json:"locales"`
+	Error       string     `json:"error"`
+	CreatedAt   time.Time  `json:"created_at"`
+	PublishedAt *time.Time `json:"published_at"`
 }
 
 // Environment is a named pointer to a release.

@@ -25,19 +25,19 @@ type keysOptions struct {
 func (a *app) keysCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "keys",
-		Short: "List translation keys",
+		Short: "List the project's keys",
 		Args:  cobra.NoArgs,
 	}
 	var opts keysOptions
 	list := &cobra.Command{
 		Use:   "list",
 		Short: "List keys with their texts",
-		Long: `List the project's keys by name, with the base-locale text and, with
+		Long: `List the project's keys by name, with the base text and, with
 --locale or a status filter, that locale's text.
 
 The status filters list the keys that still need work in one locale:
 --missing de (no translation), --outdated de (base text changed since), and
---unapproved de (machine translations awaiting approval).`,
+--unapproved de (translations awaiting approval).`,
 		Example: `  sb keys list --prefix auth.
   sb keys list --missing de
   sb keys list --unapproved fr --json`,
@@ -51,7 +51,7 @@ The status filters list the keys that still need work in one locale:
 	f.StringVarP(&opts.locale, "locale", "l", "", "also show this locale's text")
 	f.StringVar(&opts.missing, "missing", "", "only keys without a translation in this locale")
 	f.StringVar(&opts.outdated, "outdated", "", "only keys whose translation in this locale is outdated")
-	f.StringVar(&opts.unapproved, "unapproved", "", "only keys with a machine translation awaiting approval in this locale")
+	f.StringVar(&opts.unapproved, "unapproved", "", "only keys with a translation awaiting approval in this locale")
 	f.IntVar(&opts.limit, "limit", 0, "list at most this many keys (default all)")
 	list.MarkFlagsMutuallyExclusive("locale", "missing", "outdated", "unapproved")
 	addJSONFlag(list, &opts.json)

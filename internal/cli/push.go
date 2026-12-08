@@ -26,11 +26,11 @@ func (a *app) pushCmd() *cobra.Command {
 	var opts pushOptions
 	cmd := &cobra.Command{
 		Use:   "push",
-		Short: "Upload the source file, and optionally translations",
-		Long: `Upload files through the import endpoint. The server parses and validates
+		Short: "Push the base language's file, and optionally translations",
+		Long: `Import files through the API. The server parses and validates
 them; a file with a bad entry is rejected whole and nothing of it is saved.
 
-By default only the base-locale (source) file is pushed: new keys are added and
+By default only the base language's file is pushed: new keys are added and
 changed texts saved. --translations also pushes every other project locale whose
 file exists, overwriting translations that differ unless --skip-existing.`,
 		Example: `  sb push
@@ -47,7 +47,7 @@ file exists, overwriting translations that differ unless --skip-existing.`,
 	f.StringSliceVarP(&opts.locales, "locale", "l", nil, "push only these locales (repeatable)")
 	f.BoolVar(&opts.dryRun, "dry-run", false, "show what would change without saving")
 	f.BoolVar(&opts.skipExisting, "skip-existing", false, "don't overwrite existing translations")
-	f.BoolVar(&opts.deleteMissing, "delete-missing", false, "delete keys the base-locale file lacks")
+	f.BoolVar(&opts.deleteMissing, "delete-missing", false, "delete keys the base language's file lacks")
 	cmd.MarkFlagsMutuallyExclusive("translations", "locale")
 	return cmd
 }
@@ -64,7 +64,7 @@ func (a *app) push(ctx context.Context, opts pushOptions) error {
 
 	locales, explicit := pushLocales(proj, opts)
 	if opts.deleteMissing && !containsFold(locales, proj.BaseLocale) {
-		return fmt.Errorf("--delete-missing works on the base locale (%s) only", proj.BaseLocale)
+		return fmt.Errorf("--delete-missing works on the base language (%s) only", proj.BaseLocale)
 	}
 
 	pushed := 0
@@ -105,7 +105,7 @@ func (a *app) push(ctx context.Context, opts pushOptions) error {
 	return nil
 }
 
-// pushLocales picks the locales to push, base locale first so new keys exist
+// pushLocales picks the locales to push, base language first so new keys exist
 // before their translations arrive. explicit is true when --locale named them.
 func pushLocales(proj api.Project, opts pushOptions) (locales []string, explicit bool) {
 	if len(opts.locales) > 0 {

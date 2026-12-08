@@ -18,7 +18,7 @@ const (
 // maxPageSize is the most keys the API returns per page.
 const maxPageSize = 500
 
-// Key is a translation key with its translations by locale. Missing
+// Key is a string: its key name with its translations by locale. Missing
 // translations are absent from Translations.
 type Key struct {
 	ID           string                 `json:"id"`

@@ -45,10 +45,10 @@ type fakeAPI struct {
 	// keys is the project's keys, by name; pageSize caps a key page.
 	keys     []api.Key
 	pageSize int
-	// job is the machine translation run POST /machine-translations starts;
-	// each GET moves it one step through jobSteps.
-	job      api.Job
-	jobSteps []api.Job
+	// run is the translate run POST /translate-runs starts;
+	// each GET moves it one step through runSteps.
+	run      api.Run
+	runSteps []api.Run
 	approved api.ApproveResult
 	diff     api.Diff
 
@@ -81,7 +81,7 @@ type fakeRequest struct {
 func newFakeAPI() *fakeAPI {
 	return &fakeAPI{
 		project: api.Project{
-			ID: testProject, Name: "Web", BaseLocale: "en", BundleFormat: "icu_flat",
+			ID: testProject, Name: "Web", BaseLocale: "en", FileFormat: "icu_flat",
 			Locales: []string{"de", "en", "fr"},
 		},
 		exports: map[string]fakeExport{},
@@ -110,8 +110,8 @@ func (f *fakeAPI) handler() http.Handler {
 	route("POST /environments", f.createEnvironment)
 	route("GET /keys", f.listKeys)
 	route("POST /locales", f.addLocale)
-	route("POST /machine-translations", f.startJob)
-	route("GET /machine-translations/{id}", f.getJob)
+	route("POST /translate-runs", f.startRun)
+	route("GET /translate-runs/{id}", f.getRun)
 	route("POST /translations/approve", f.approve)
 	route("GET /releases/{id}/diff", f.releaseDiff)
 	mux.HandleFunc("GET /v1/orgs/{org}/projects", func(w http.ResponseWriter, r *http.Request) {
@@ -225,19 +225,19 @@ func (f *fakeAPI) addLocale(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{"locale": api.Locale{Code: code}})
 }
 
-func (f *fakeAPI) startJob(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusAccepted, map[string]any{"job": f.job})
+func (f *fakeAPI) startRun(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusAccepted, map[string]any{"run": f.run})
 }
 
-func (f *fakeAPI) getJob(w http.ResponseWriter, r *http.Request) {
-	if r.PathValue("id") != f.job.ID {
-		writeError(w, fakeError{status: http.StatusNotFound, code: "mt_job_not_found"})
+func (f *fakeAPI) getRun(w http.ResponseWriter, r *http.Request) {
+	if r.PathValue("id") != f.run.ID {
+		writeError(w, fakeError{status: http.StatusNotFound, code: "translate_run_not_found"})
 		return
 	}
-	if len(f.jobSteps) > 0 {
-		f.job, f.jobSteps = f.jobSteps[0], f.jobSteps[1:]
+	if len(f.runSteps) > 0 {
+		f.run, f.runSteps = f.runSteps[0], f.runSteps[1:]
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"job": f.job})
+	writeJSON(w, http.StatusOK, map[string]any{"run": f.run})
 }
 
 func (f *fakeAPI) approve(w http.ResponseWriter, _ *http.Request) {
@@ -286,17 +286,17 @@ func (f *fakeAPI) importFile(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	dryRun := q.Get("dry_run") == "true"
-	var changeSet *string
+	var revision *string
 	if !dryRun {
-		id := "cs-1"
-		changeSet = &id
+		id := "rev-1"
+		revision = &id
 	}
 	writeJSON(w, http.StatusOK, api.ImportResult{
-		DryRun:      dryRun,
-		ChangeSetID: changeSet,
-		Summary:     api.ImportSummary{AddedKeys: len(added), Unchanged: 4},
-		AddedKeys:   added,
-		Updated:     []api.UpdatedKey{{Key: "home.title", OldValue: "Hi", NewValue: "Hello"}},
+		DryRun:     dryRun,
+		RevisionID: revision,
+		Summary:    api.ImportSummary{AddedKeys: len(added), Unchanged: 4},
+		AddedKeys:  added,
+		Updated:    []api.UpdatedKey{{Key: "home.title", OldValue: "Hi", NewValue: "Hello"}},
 	})
 }
 
@@ -401,7 +401,7 @@ func (f *fakeAPI) promote(w http.ResponseWriter, r *http.Request) {
 func (f *fakeAPI) addRelease(status string) *api.Release {
 	v := len(f.releases) + 1
 	f.releases = append(f.releases, api.Release{
-		ID: relID(v), Version: v, Status: status, BundleFormat: "icu_flat",
+		ID: relID(v), Version: v, Status: status, FileFormat: "icu_flat",
 		KeyCount: 120, Locales: []string{"de", "en"}, CreatedAt: time.Date(2026, 11, 5, 9, 0, 0, 0, time.UTC),
 	})
 	return &f.releases[v-1]

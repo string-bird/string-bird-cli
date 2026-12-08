@@ -220,7 +220,7 @@ var skipDirs = map[string]bool{
 // maxDepth is how deep detectFiles looks below the project folder.
 const maxDepth = 5
 
-// detectFiles suggests files patterns from the base locale's files under root:
+// detectFiles suggests files patterns from the base language's files under root:
 // src/locales/en.json gives src/locales/{locale}.json, public/locales/en/
 // translation.json gives public/locales/{locale}/translation.json. Patterns
 // matching more locales come first, then shallower ones.
@@ -259,8 +259,8 @@ func detectFiles(root, base string) []string {
 	return patterns
 }
 
-// localePattern is the files pattern rel would match for the base locale, or
-// "" when rel isn't a base-locale file.
+// localePattern is the files pattern rel would match for the base language, or
+// "" when rel isn't a base-language file.
 func localePattern(rel, base string) string {
 	if !strings.EqualFold(filepath.Ext(rel), ".json") {
 		return ""
@@ -304,7 +304,7 @@ func countLocales(root, pattern string) int {
 // {{name}} interpolation and key_one / key_other plural keys.
 var i18nextSigns = regexp.MustCompile(`\{\{|"[^"]+_(zero|one|two|few|many|other)"\s*:`)
 
-// guessFormat reads the base-locale file: i18next when it looks like classic
+// guessFormat reads the base language's file: i18next when it looks like classic
 // i18next JSON, json (ICU) otherwise or when there's no file yet.
 func guessFormat(path string) string {
 	data, err := os.ReadFile(path)

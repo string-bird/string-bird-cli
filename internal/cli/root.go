@@ -79,8 +79,9 @@ func (a *app) rootCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "sb",
 		Short: "StringBird client: push and pull translation files, publish releases",
-		Long: `sb is the StringBird client. It uploads source and translation files,
-downloads translated files, and publishes releases to the CDN.
+		Long: `sb is the StringBird client. It pushes the base language's file and
+translations, pulls translated files, translates with AI, and publishes
+releases to the CDN.
 
 Project settings live in stringbird.yaml (sb init creates it); --org,
 --project and --files override it. The API key comes from STRINGBIRD_API_KEY

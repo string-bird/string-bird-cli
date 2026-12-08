@@ -88,7 +88,7 @@ func TestPush(t *testing.T) {
 			wantStdout: []string{"dry run en (", "  + en:a", `  ~ home.title: "Hi" → "Hello"`},
 		},
 		{
-			name:  "delete missing only on the base locale",
+			name:  "delete missing only on the base language",
 			files: map[string]string{"locales/en.json": "a", "locales/de.json": "b", "locales/fr.json": "c"},
 			args:  []string{"push", "--translations", "--delete-missing"},
 			wantImports: []importCall{
@@ -98,11 +98,11 @@ func TestPush(t *testing.T) {
 			},
 		},
 		{
-			name:       "delete missing without the base locale",
+			name:       "delete missing without the base language",
 			files:      map[string]string{"locales/de.json": "b"},
 			args:       []string{"push", "--locale", "de", "--delete-missing"},
 			wantCode:   1,
-			wantStderr: []string{"--delete-missing works on the base locale (en) only"},
+			wantStderr: []string{"--delete-missing works on the base language (en) only"},
 		},
 		{
 			name:  "rejected file lists its problems",

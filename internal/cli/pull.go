@@ -23,11 +23,11 @@ func (a *app) pullCmd() *cobra.Command {
 	var opts pullOptions
 	cmd := &cobra.Command{
 		Use:   "pull",
-		Short: "Download translated files",
-		Long: `Download every project locale (or the ones named) through the export
+		Short: "Pull translations into the files",
+		Long: `Export every project locale (or the ones named) through the API
 endpoint and write them to the files path in the config, replacing what's there.
 
-Machine translations awaiting approval are left out unless --include-unapproved.`,
+Translations awaiting approval are left out unless --include-unapproved.`,
 		Example: `  sb pull
   sb pull --locale de --fallback`,
 		Args: cobra.NoArgs,
@@ -37,7 +37,7 @@ Machine translations awaiting approval are left out unless --include-unapproved.
 	}
 	f := cmd.Flags()
 	f.StringSliceVarP(&opts.locales, "locale", "l", nil, "pull only these locales (repeatable)")
-	f.BoolVar(&opts.includeUnapproved, "include-unapproved", false, "include machine translations awaiting approval")
+	f.BoolVar(&opts.includeUnapproved, "include-unapproved", false, "include translations awaiting approval")
 	f.BoolVar(&opts.fallback, "fallback", false, "fill missing translations from the fallback chain (de-AT → de → base)")
 	return cmd
 }

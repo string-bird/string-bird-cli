@@ -22,7 +22,7 @@ type ImportOptions struct {
 // ImportResult is the answer of an import or dry run.
 type ImportResult struct {
 	DryRun          bool          `json:"dry_run"`
-	ChangeSetID     *string       `json:"change_set_id"`
+	RevisionID      *string       `json:"revision_id"`
 	Summary         ImportSummary `json:"summary"`
 	AddedKeys       []string      `json:"added_keys"`
 	Created         []string      `json:"created"`

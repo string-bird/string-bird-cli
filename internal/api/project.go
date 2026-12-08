@@ -7,12 +7,12 @@ import (
 
 // Project is the part of the project JSON the CLI uses.
 type Project struct {
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
-	CDNID        string   `json:"cdn_id"`
-	BaseLocale   string   `json:"base_locale"`
-	BundleFormat string   `json:"bundle_format"`
-	Locales      []string `json:"locales"`
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	CDNID      string   `json:"cdn_id"`
+	BaseLocale string   `json:"base_locale"`
+	FileFormat string   `json:"file_format"`
+	Locales    []string `json:"locales"`
 }
 
 // Projects lists the projects of the client's organization that the API key

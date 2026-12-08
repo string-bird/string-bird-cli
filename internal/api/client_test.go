@@ -354,17 +354,17 @@ func TestResponses(t *testing.T) {
 		assert.ErrorContains(t, err, "decode X-Skipped-Keys")
 	})
 	t.Run("import result", func(t *testing.T) {
-		rec := &recorder{responses: []response{jsonResponse(200, `{"dry_run":false,"change_set_id":"cs","summary":{"added_keys":1,"created":2,"updated":3,"unchanged":4,"skipped_existing":5,"deleted_keys":6},"added_keys":["k"],"created":["c"],"updated":[{"key":"u","old_value":"o","new_value":"n"}],"skipped_existing":["s"],"deleted_keys":["d"]}`)}}
+		rec := &recorder{responses: []response{jsonResponse(200, `{"dry_run":false,"revision_id":"rev","summary":{"added_keys":1,"created":2,"updated":3,"unchanged":4,"skipped_existing":5,"deleted_keys":6},"added_keys":["k"],"created":["c"],"updated":[{"key":"u","old_value":"o","new_value":"n"}],"skipped_existing":["s"],"deleted_keys":["d"]}`)}}
 		c, _ := newTestClient(t, rec)
 
 		res, err := c.Import(context.Background(), []byte("{}"), ImportOptions{Locale: "en"})
 
 		require.NoError(t, err)
-		cs := "cs"
+		rev := "rev"
 		assert.Equal(t, ImportResult{
-			ChangeSetID: &cs,
-			Summary:     ImportSummary{AddedKeys: 1, Created: 2, Updated: 3, Unchanged: 4, SkippedExisting: 5, DeletedKeys: 6},
-			AddedKeys:   []string{"k"}, Created: []string{"c"},
+			RevisionID: &rev,
+			Summary:    ImportSummary{AddedKeys: 1, Created: 2, Updated: 3, Unchanged: 4, SkippedExisting: 5, DeletedKeys: 6},
+			AddedKeys:  []string{"k"}, Created: []string{"c"},
 			Updated:         []UpdatedKey{{Key: "u", OldValue: "o", NewValue: "n"}},
 			SkippedExisting: []string{"s"}, DeletedKeys: []string{"d"},
 		}, res)

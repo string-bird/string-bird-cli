@@ -45,7 +45,7 @@ func TestInit(t *testing.T) {
 			want:  config.Config{OrgID: testOrg, ProjectID: testProject, Files: "public/locales/{locale}/translation.json", Format: "i18next"},
 		},
 		{
-			name:     "the key's only project is picked; files found by its base locale",
+			name:     "the key's only project is picked; files found by its base language",
 			files:    map[string]string{"locales/en.json": `{"a": "b"}`, "lang/en-US.json": `{"a": "b"}`},
 			projects: []api.Project{mobile},
 			args:     []string{"init", "--org", testOrg},

@@ -26,12 +26,13 @@ func (a *app) translateCmd() *cobra.Command {
 	var opts translateOptions
 	cmd := &cobra.Command{
 		Use:   "translate",
-		Short: "Machine-translate what's missing",
-		Long: `Start a machine translation run. Results are saved awaiting approval
-(sb approve), and never replace a person's translation.
+		Short: "Translate what's missing with AI",
+		Long: `Start a translate run: AI translates the strings in the background.
+Results are saved awaiting approval (sb approve), and never replace a
+person's translation.
 
 Scopes: missing (default) translates keys with no translation yet; outdated
-retranslates machine translations whose base text changed; needed does both.
+translates again what AI wrote against older base text; needed does both.
 
 With --wait, sb follows the run and exits with 1 if it fails or any string
 can't be translated.`,
@@ -56,21 +57,21 @@ func (a *app) translate(ctx context.Context, opts translateOptions) error {
 	if err != nil {
 		return err
 	}
-	job, err := p.client.StartMachineTranslation(ctx, api.TranslateRequest{Scope: opts.scope, Locales: opts.locales})
+	run, err := p.client.StartTranslateRun(ctx, api.TranslateRequest{Scope: opts.scope, Locales: opts.locales})
 	var apiErr *api.Error
 	if errors.As(err, &apiErr) && apiErr.Code == "nothing_to_translate" {
 		fmt.Fprintln(a.stderr, "Nothing to translate.")
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("start machine translation: %w", err)
+		return fmt.Errorf("start translate run: %w", err)
 	}
 	if !opts.json {
-		fmt.Fprintf(a.stdout, "started run %s: %d strings (%s)\n", job.ID, job.Total, strings.Join(job.Locales, ", "))
+		fmt.Fprintf(a.stdout, "started run %s: %d strings (%s)\n", run.ID, run.Total, strings.Join(run.Locales, ", "))
 	}
 	if !opts.wait {
 		if opts.json {
-			return printJSON(a.stdout, job)
+			return printJSON(a.stdout, run)
 		}
 		return nil
 	}
@@ -78,25 +79,25 @@ func (a *app) translate(ctx context.Context, opts translateOptions) error {
 	ctx, cancel := context.WithTimeout(ctx, opts.timeout)
 	defer cancel()
 	lastDone := -1
-	for !job.Finished() {
+	for !run.Finished() {
 		if err := a.wait(ctx, pollInterval); err != nil {
-			return fmt.Errorf("run %s not finished after %s: %w", job.ID, opts.timeout, err)
+			return fmt.Errorf("run %s not finished after %s: %w", run.ID, opts.timeout, err)
 		}
-		if job, err = p.client.MachineTranslation(ctx, job.ID); err != nil {
+		if run, err = p.client.TranslateRun(ctx, run.ID); err != nil {
 			return fmt.Errorf("check run: %w", err)
 		}
-		if !opts.json && job.Done+job.Failed != lastDone && !job.Finished() {
-			lastDone = job.Done + job.Failed
-			fmt.Fprintf(a.stderr, "  %d/%d\n", lastDone, job.Total)
+		if !opts.json && run.Done+run.Failed != lastDone && !run.Finished() {
+			lastDone = run.Done + run.Failed
+			fmt.Fprintf(a.stderr, "  %d/%d\n", lastDone, run.Total)
 		}
 	}
 	if opts.json {
-		if err := printJSON(a.stdout, job); err != nil {
+		if err := printJSON(a.stdout, run); err != nil {
 			return err
 		}
 	} else {
-		fmt.Fprintf(a.stdout, "%s: %d translated, %d failed\n", job.Status, job.Done, job.Failed)
-		failures := append([]api.JobFailure(nil), job.Failures...)
+		fmt.Fprintf(a.stdout, "%s: %d translated, %d failed\n", run.Status, run.Done, run.Failed)
+		failures := append([]api.RunFailure(nil), run.Failures...)
 		sort.Slice(failures, func(i, j int) bool {
 			if failures[i].Locale != failures[j].Locale {
 				return failures[i].Locale < failures[j].Locale
@@ -106,15 +107,15 @@ func (a *app) translate(ctx context.Context, opts translateOptions) error {
 		for _, f := range failures {
 			fmt.Fprintf(a.stdout, "  %s %s: %s\n", f.Locale, f.Key, f.Reason)
 		}
-		if job.Done > 0 {
-			fmt.Fprintf(a.stdout, "Review and approve: sb approve --run %s\n", job.ID)
+		if run.Done > 0 {
+			fmt.Fprintf(a.stdout, "Review and approve: sb approve --run %s\n", run.ID)
 		}
 	}
 	switch {
-	case job.Status != api.JobCompleted:
-		return fmt.Errorf("run %s %s: %s", job.ID, job.Status, orDash(job.Error))
-	case job.Failed > 0:
-		return fmt.Errorf("run %s: %d strings couldn't be translated", job.ID, job.Failed)
+	case run.Status != api.RunCompleted:
+		return fmt.Errorf("run %s %s: %s", run.ID, run.Status, orDash(run.Error))
+	case run.Failed > 0:
+		return fmt.Errorf("run %s: %d strings couldn't be translated", run.ID, run.Failed)
 	}
 	return nil
 }
@@ -129,11 +130,11 @@ func (a *app) approveCmd() *cobra.Command {
 	var opts approveOptions
 	cmd := &cobra.Command{
 		Use:   "approve",
-		Short: "Approve machine translations",
-		Long: `Approve machine translations awaiting approval, so releases include them.
-Pick them by locale, by run (what sb translate wrote), or both; --prefix
-narrows either. Outdated ones are skipped: translate them again first.`,
-		Example: `  sb approve --run job_01jeg...
+		Short: "Approve translations awaiting approval",
+		Long: `Approve what AI translated, so releases include it. Pick translations
+awaiting approval by locale, by run (what sb translate wrote), or both;
+--prefix narrows either. Outdated ones are skipped: translate them again first.`,
+		Example: `  sb approve --run run_01jeg...
   sb approve --locale de --prefix checkout.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -141,8 +142,8 @@ narrows either. Outdated ones are skipped: translate them again first.`,
 		},
 	}
 	f := cmd.Flags()
-	f.StringVarP(&opts.locale, "locale", "l", "", "approve this locale's machine translations")
-	f.StringVar(&opts.run, "run", "", "approve what this machine translation run wrote")
+	f.StringVarP(&opts.locale, "locale", "l", "", "approve this locale's translations awaiting approval")
+	f.StringVar(&opts.run, "run", "", "approve what this translate run wrote")
 	f.StringVar(&opts.prefix, "prefix", "", "only keys starting with this")
 	cmd.MarkFlagsOneRequired("locale", "run")
 	return cmd
@@ -155,15 +156,15 @@ func (a *app) approve(ctx context.Context, opts approveOptions) error {
 	}
 	req := api.ApproveRequest{Locale: opts.locale, Prefix: opts.prefix}
 	if opts.run != "" {
-		job, err := p.client.MachineTranslation(ctx, opts.run)
+		run, err := p.client.TranslateRun(ctx, opts.run)
 		if err != nil {
 			return fmt.Errorf("get run: %w", err)
 		}
-		if job.ChangeSetID == nil {
+		if run.RevisionID == nil {
 			fmt.Fprintln(a.stdout, "approved 0: the run saved nothing")
 			return nil
 		}
-		req.ChangeSetID = *job.ChangeSetID
+		req.RevisionID = *run.RevisionID
 	}
 	res, err := p.client.Approve(ctx, req)
 	if err != nil {

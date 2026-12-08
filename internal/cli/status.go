@@ -23,12 +23,12 @@ func (a *app) statusCmd() *cobra.Command {
 	var opts statusOptions
 	cmd := &cobra.Command{
 		Use:   "status",
-		Short: "Show how complete each locale is",
-		Long: `Count, per locale, the keys that still need work:
+		Short: "Show how complete each language is",
+		Long: `Count, per language, the keys that still need work:
 
   missing     no translation yet
   outdated    the base text changed since the translation was written
-  unapproved  machine translation awaiting approval (left out of releases)
+  unapproved  awaiting approval (left out of releases)
 
 READY is the share of keys translated, approved and up to date. With --min,
 sb exits with 1 when a locale's READY is below it, to gate a CI job.`,
@@ -125,7 +125,7 @@ func (a *app) status(ctx context.Context, opts statusOptions) error {
 			t.row(s.Locale, formatPercent(s.Percent), strconv.Itoa(s.Missing), strconv.Itoa(s.Outdated), strconv.Itoa(s.Unapproved))
 		}
 		t.flush()
-		fmt.Fprintf(a.stderr, "%d keys, base locale %s\n", len(all), proj.BaseLocale)
+		fmt.Fprintf(a.stderr, "%d keys, base language %s\n", len(all), proj.BaseLocale)
 	}
 
 	var below []string

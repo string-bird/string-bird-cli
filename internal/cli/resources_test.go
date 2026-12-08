@@ -28,7 +28,7 @@ func key(name string, translations map[string]string) api.Key {
 			t.Value, flag = before, after
 			switch flag {
 			case "unapproved":
-				t.Approved, t.Origin = false, "machine"
+				t.Approved, t.Origin = false, "ai"
 			case "outdated":
 				t.Outdated = true
 			}
@@ -251,7 +251,7 @@ func TestStatus(t *testing.T) {
 				`(?m)^de\s+25%\s+1\s+1\s+2$`,
 				`(?m)^fr\s+0%\s+4\s+0\s+0$`,
 			},
-			wantStderr: "4 keys, base locale en",
+			wantStderr: "4 keys, base language en",
 		},
 		{
 			name:       "below the minimum",
@@ -306,12 +306,12 @@ func TestFormatPercent(t *testing.T) {
 }
 
 func TestTranslate(t *testing.T) {
-	cs := "cs-1"
-	running := api.Job{ID: "job-1", Status: api.JobRunning, Total: 3, Done: 1, Locales: []string{"de", "fr"}}
+	rev := "rev-1"
+	running := api.Run{ID: "run-1", Status: api.RunRunning, Total: 3, Done: 1, Locales: []string{"de", "fr"}}
 	tests := []struct {
 		name       string
 		args       []string
-		steps      []api.Job
+		steps      []api.Run
 		fail       map[string]fakeError
 		wantCode   int
 		wantBody   string
@@ -323,71 +323,71 @@ func TestTranslate(t *testing.T) {
 			name:       "start and return",
 			args:       []string{"translate"},
 			wantBody:   `{}`,
-			wantStdout: []string{"started run job-1: 3 strings (de, fr)"},
+			wantStdout: []string{"started run run-1: 3 strings (de, fr)"},
 		},
 		{
 			name:       "scope and locales",
 			args:       []string{"translate", "--scope", "needed", "-l", "de", "-l", "fr"},
 			wantBody:   `{"scope":"needed","locales":["de","fr"]}`,
-			wantStdout: []string{"started run job-1"},
+			wantStdout: []string{"started run run-1"},
 		},
 		{
 			name: "wait until done",
 			args: []string{"translate", "--wait"},
-			steps: []api.Job{
+			steps: []api.Run{
 				running,
-				{ID: "job-1", Status: api.JobCompleted, Total: 3, Done: 3, ChangeSetID: &cs},
+				{ID: "run-1", Status: api.RunCompleted, Total: 3, Done: 3, RevisionID: &rev},
 			},
 			wantBody:   `{}`,
-			wantStdout: []string{"completed: 3 translated, 0 failed", "Review and approve: sb approve --run job-1"},
+			wantStdout: []string{"completed: 3 translated, 0 failed", "Review and approve: sb approve --run run-1"},
 			wantStderr: "  1/3",
 			wantPolls:  2,
 		},
 		{
 			name: "some strings failed",
 			args: []string{"translate", "--wait"},
-			steps: []api.Job{{ID: "job-1", Status: api.JobCompleted, Total: 3, Done: 2, Failed: 1, ChangeSetID: &cs,
-				Failures: []api.JobFailure{{Key: "cart.items", Locale: "fr", Reason: "plural forms missing"}}}},
+			steps: []api.Run{{ID: "run-1", Status: api.RunCompleted, Total: 3, Done: 2, Failed: 1, RevisionID: &rev,
+				Failures: []api.RunFailure{{Key: "cart.items", Locale: "fr", Reason: "plural forms missing"}}}},
 			wantCode:   1,
 			wantBody:   `{}`,
 			wantStdout: []string{"completed: 2 translated, 1 failed", "  fr cart.items: plural forms missing"},
-			wantStderr: "run job-1: 1 strings couldn't be translated",
+			wantStderr: "run run-1: 1 strings couldn't be translated",
 			wantPolls:  1,
 		},
 		{
 			name:       "run failed",
 			args:       []string{"translate", "--wait"},
-			steps:      []api.Job{{ID: "job-1", Status: api.JobFailed, Total: 3, Error: "mt_budget_exhausted"}},
+			steps:      []api.Run{{ID: "run-1", Status: api.RunFailed, Total: 3, Error: "translate_budget_exhausted"}},
 			wantCode:   1,
 			wantBody:   `{}`,
-			wantStderr: "run job-1 failed: mt_budget_exhausted",
+			wantStderr: "run run-1 failed: translate_budget_exhausted",
 			wantPolls:  1,
 		},
 		{
 			name: "nothing to translate is fine",
 			args: []string{"translate", "--wait"},
-			fail: map[string]fakeError{"POST /machine-translations": {
+			fail: map[string]fakeError{"POST /translate-runs": {
 				status: http.StatusUnprocessableEntity, code: "nothing_to_translate",
 			}},
 			wantBody:   `{}`,
 			wantStderr: "Nothing to translate.",
 		},
 		{
-			name: "machine translation off",
+			name: "translate off",
 			args: []string{"translate"},
-			fail: map[string]fakeError{"POST /machine-translations": {
-				status: http.StatusForbidden, code: "mt_disabled",
+			fail: map[string]fakeError{"POST /translate-runs": {
+				status: http.StatusForbidden, code: "translate_disabled",
 			}},
 			wantCode:   1,
 			wantBody:   `{}`,
-			wantStderr: "start machine translation: mt_disabled",
+			wantStderr: "start translate run: translate_disabled",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			fake := newFakeAPI()
-			fake.job = api.Job{ID: "job-1", Status: api.JobQueued, Total: 3, Locales: []string{"de", "fr"}}
-			fake.jobSteps = tt.steps
+			fake.run = api.Run{ID: "run-1", Status: api.RunQueued, Total: 3, Locales: []string{"de", "fr"}}
+			fake.runSteps = tt.steps
 			if tt.fail != nil {
 				fake.fail = tt.fail
 			}
@@ -396,10 +396,10 @@ func TestTranslate(t *testing.T) {
 			res := p.run(tt.args...)
 
 			require.Equal(t, tt.wantCode, res.code, "stdout: %s\nstderr: %s", res.stdout, res.stderr)
-			starts := p.requestsTo(http.MethodPost, "/machine-translations")
+			starts := p.requestsTo(http.MethodPost, "/translate-runs")
 			require.Len(t, starts, 1)
 			assert.JSONEq(t, tt.wantBody, starts[0].body)
-			assert.Len(t, p.requestsTo(http.MethodGet, "/machine-translations/job-1"), tt.wantPolls)
+			assert.Len(t, p.requestsTo(http.MethodGet, "/translate-runs/run-1"), tt.wantPolls)
 			for _, s := range tt.wantStdout {
 				assert.Contains(t, res.stdout, s)
 			}
@@ -410,24 +410,24 @@ func TestTranslate(t *testing.T) {
 
 func TestTranslateJSON(t *testing.T) {
 	fake := newFakeAPI()
-	fake.job = api.Job{ID: "job-1", Status: api.JobQueued, Total: 3}
-	fake.jobSteps = []api.Job{{ID: "job-1", Status: api.JobCompleted, Total: 3, Done: 3}}
+	fake.run = api.Run{ID: "run-1", Status: api.RunQueued, Total: 3}
+	fake.runSteps = []api.Run{{ID: "run-1", Status: api.RunCompleted, Total: 3, Done: 3}}
 	p := newTestProject(t, fake, "")
 
 	res := p.run("translate", "--wait", "--json")
 
 	require.Equal(t, 0, res.code, res.stderr)
-	var job api.Job
-	require.NoError(t, json.Unmarshal([]byte(res.stdout), &job))
-	assert.Equal(t, api.JobCompleted, job.Status)
+	var run api.Run
+	require.NoError(t, json.Unmarshal([]byte(res.stdout), &run))
+	assert.Equal(t, api.RunCompleted, run.Status)
 }
 
 func TestApprove(t *testing.T) {
-	cs := "cs-9"
+	rev := "rev-9"
 	tests := []struct {
 		name       string
 		args       []string
-		job        api.Job
+		run        api.Run
 		wantCode   int
 		wantBody   string
 		wantStdout string
@@ -441,23 +441,23 @@ func TestApprove(t *testing.T) {
 		},
 		{
 			name:       "by run",
-			args:       []string{"approve", "--run", "job-1"},
-			job:        api.Job{ID: "job-1", Status: api.JobCompleted, ChangeSetID: &cs},
-			wantBody:   `{"change_set_id":"cs-9"}`,
+			args:       []string{"approve", "--run", "run-1"},
+			run:        api.Run{ID: "run-1", Status: api.RunCompleted, RevisionID: &rev},
+			wantBody:   `{"revision_id":"rev-9"}`,
 			wantStdout: "approved 5, skipped 1 outdated\n",
 		},
 		{
 			name:       "a run that saved nothing",
-			args:       []string{"approve", "--run", "job-1"},
-			job:        api.Job{ID: "job-1", Status: api.JobCompleted},
+			args:       []string{"approve", "--run", "run-1"},
+			run:        api.Run{ID: "run-1", Status: api.RunCompleted},
 			wantStdout: "approved 0: the run saved nothing\n",
 		},
 		{
 			name:       "unknown run",
-			args:       []string{"approve", "--run", "job-404"},
-			job:        api.Job{ID: "job-1"},
+			args:       []string{"approve", "--run", "run-404"},
+			run:        api.Run{ID: "run-1"},
 			wantCode:   1,
-			wantStderr: "get run: mt_job_not_found",
+			wantStderr: "get run: translate_run_not_found",
 		},
 		{
 			name:       "needs a locale or a run",
@@ -469,7 +469,7 @@ func TestApprove(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			fake := newFakeAPI()
-			fake.job = tt.job
+			fake.run = tt.run
 			fake.approved = api.ApproveResult{Approved: 5, SkippedOutdated: 1}
 			p := newTestProject(t, fake, "")
 
